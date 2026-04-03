@@ -1,0 +1,59 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user profile information and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User's full name" },
+        "email": { "type": "string", "format": "email", "description": "User's email address" },
+        "photoURL": { "type": "string", "format": "uri", "description": "User's profile picture URL" },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "User's role in the application" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Account creation timestamp" }
+      },
+      "required": ["uid", "email", "displayName"]
+    },
+    "SearchHistory": {
+      "title": "Search History",
+      "description": "Stores a record of product searches performed by users.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "UID of the user who performed the search" },
+        "query": { "type": "string", "description": "The search query string" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the search was performed" },
+        "productName": { "type": "string", "description": "The resolved product name from the AI" },
+        "bestPrice": { "type": "number", "description": "The lowest price found during this search" }
+      },
+      "required": ["uid", "query", "timestamp"]
+    },
+    "SavedDeal": {
+      "title": "Saved Deal",
+      "description": "Stores deals that users have explicitly saved for later.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "UID of the user who saved the deal" },
+        "productName": { "type": "string", "description": "Name of the product" },
+        "platform": { "type": "string", "description": "E-commerce platform name" },
+        "price": { "type": "number", "description": "Price at the time of saving" },
+        "url": { "type": "string", "format": "uri", "description": "Direct product URL" },
+        "savedAt": { "type": "string", "format": "date-time", "description": "When the deal was saved" }
+      },
+      "required": ["uid", "productName", "platform", "price", "url", "savedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "Individual user profile documents."
+    },
+    "/users/{uid}/searches/{searchId}": {
+      "schema": "SearchHistory",
+      "description": "User-specific search history."
+    },
+    "/users/{uid}/saved_deals/{dealId}": {
+      "schema": "SavedDeal",
+      "description": "User-specific saved deals."
+    }
+  }
+}

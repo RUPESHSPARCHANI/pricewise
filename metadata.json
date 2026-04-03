@@ -1,0 +1,5 @@
+{
+  "name": "PriceWise",
+  "description": "A live price comparison tool that finds the best deals across multiple platforms using AI.",
+  "requestFramePermissions": []
+}

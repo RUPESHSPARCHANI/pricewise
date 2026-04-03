@@ -1,0 +1,120 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: /users/{uid}
+    // Fields:
+    //   - uid: string (required) - Firebase Auth UID
+    //   - displayName: string (required) - User's full name
+    //   - email: string (required) - User's email address
+    //   - photoURL: string (optional) - User's profile picture URL
+    //   - role: string (required) - 'user' or 'admin'
+    //   - createdAt: timestamp (required) - Account creation timestamp
+    //
+    // Collection: /users/{uid}/searches/{searchId}
+    // Fields:
+    //   - uid: string (required) - UID of the user
+    //   - query: string (required) - The search query
+    //   - timestamp: timestamp (required) - When the search was performed
+    //   - productName: string (optional) - Resolved product name
+    //   - bestPrice: number (optional) - Lowest price found
+    //
+    // Collection: /users/{uid}/saved_deals/{dealId}
+    // Fields:
+    //   - uid: string (required) - UID of the user
+    //   - productName: string (required) - Name of the product
+    //   - platform: string (required) - E-commerce platform
+    //   - price: number (required) - Price at saving
+    //   - url: string (required) - Direct product URL
+    //   - savedAt: timestamp (required) - When saved
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "rupeshsparchani@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Validation Functions
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.uid is string && data.uid == request.auth.uid &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.role in ['user', 'admin'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidSearch(data) {
+      return data.uid is string && data.uid == request.auth.uid &&
+             data.query is string && data.query.size() > 0 && data.query.size() < 500 &&
+             data.timestamp is timestamp;
+    }
+
+    function isValidSavedDeal(data) {
+      return data.uid is string && data.uid == request.auth.uid &&
+             data.productName is string && data.productName.size() > 0 &&
+             data.platform is string &&
+             data.price is number && data.price >= 0 &&
+             isValidUrl(data.url) &&
+             data.savedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'user' || isAdmin());
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+      
+      // User-specific subcollections
+      match /searches/{searchId} {
+        allow read, write: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidSearch(request.resource.data);
+      }
+      
+      match /saved_deals/{dealId} {
+        allow read, write: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidSavedDeal(request.resource.data);
+      }
+    }
+  }
+}
